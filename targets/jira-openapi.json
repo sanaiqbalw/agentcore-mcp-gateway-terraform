@@ -1,0 +1,181 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Jira Cloud REST API (subset for the MCP gateway)",
+    "version": "1.0.0",
+    "description": "Five Jira operations. The gateway turns each operationId into a tool <target>___<operationId>. The jira-target-outbound-auth module replaces servers with the target server_url."
+  },
+  "servers": [
+    {
+      "url": "https://api.atlassian.com/ex/jira/CLOUD_ID"
+    }
+  ],
+  "paths": {
+    "/rest/api/2/issue/{issueIdOrKey}": {
+      "get": {
+        "operationId": "getIssue",
+        "summary": "Get one Jira issue by ID or key.",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "description": "Issue ID or key, for example PROJ-123.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated list of fields to return, for example summary,status,assignee.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issue.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      },
+      "put": {
+        "operationId": "editIssue",
+        "summary": "Edit the fields of one Jira issue.",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "description": "Issue ID or key, for example PROJ-123.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "description": "Fields to set.",
+                    "properties": {
+                      "summary": { "type": "string", "description": "New summary." },
+                      "description": { "type": "string", "description": "New description (plain text)." }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "The issue was updated." }
+        }
+      }
+    },
+    "/rest/api/3/search/jql": {
+      "get": {
+        "operationId": "searchJql",
+        "summary": "Search Jira issues with JQL.",
+        "parameters": [
+          {
+            "name": "jql",
+            "in": "query",
+            "required": true,
+            "description": "JQL query, for example project = PROJ ORDER BY created DESC.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "maxResults",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of issues to return (1 to 100).",
+            "schema": { "type": "integer" }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated list of fields to return, for example summary,status.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "nextPageToken",
+            "in": "query",
+            "required": false,
+            "description": "Token from the previous page.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching issues.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/rest/api/2/issue": {
+      "post": {
+        "operationId": "createIssue",
+        "summary": "Create one Jira issue.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "required": ["project", "summary", "issuetype"],
+                    "properties": {
+                      "project": {
+                        "type": "object",
+                        "required": ["key"],
+                        "properties": {
+                          "key": { "type": "string", "description": "Project key, for example PROJ." }
+                        }
+                      },
+                      "summary": { "type": "string", "description": "Issue summary." },
+                      "description": { "type": "string", "description": "Issue description (plain text)." },
+                      "issuetype": {
+                        "type": "object",
+                        "required": ["name"],
+                        "properties": {
+                          "name": { "type": "string", "description": "Issue type name, for example Task." }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created issue (id, key, self).",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/rest/api/2/myself": {
+      "get": {
+        "operationId": "getMyself",
+        "summary": "Get the Jira user that the call runs as.",
+        "responses": {
+          "200": {
+            "description": "The current user (accountId, displayName).",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  }
+}

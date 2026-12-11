@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mcpgw": {
+      "type": "http",
+      "url": "https://<gateway-id>.gateway.bedrock-agentcore.<region>.amazonaws.com/mcp",
+      "headersHelper": "python3 /absolute/path/to/client/gw_auth.py headers"
+    }
+  }
+}

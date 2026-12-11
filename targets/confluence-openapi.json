@@ -1,0 +1,71 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Confluence Cloud REST API v1 (subset for the MCP gateway)",
+    "version": "1.0.0",
+    "description": "Two read-only Confluence operations. The jira-target-outbound-auth module replaces servers with the target server_url."
+  },
+  "servers": [
+    {
+      "url": "https://api.atlassian.com/ex/confluence/CLOUD_ID"
+    }
+  ],
+  "paths": {
+    "/wiki/rest/api/search": {
+      "get": {
+        "operationId": "searchContent",
+        "summary": "Search Confluence content with CQL.",
+        "parameters": [
+          {
+            "name": "cql",
+            "in": "query",
+            "required": true,
+            "description": "CQL query, for example type = page AND text ~ \"release\".",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of results.",
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The search results.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}": {
+      "get": {
+        "operationId": "getContent",
+        "summary": "Get one Confluence page or blog post by ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Content ID.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "description": "Properties to expand, for example body.storage,version.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The content.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  }
+}

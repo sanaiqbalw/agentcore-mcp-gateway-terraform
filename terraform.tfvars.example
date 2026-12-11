@@ -1,0 +1,150 @@
+# Copy to terraform.tfvars (git-ignored) and set every value. All values below are synthetic.
+# Terraform loads terraform.tfvars from the repo root automatically: terraform plan
+# File paths are relative to the repo root.
+
+# ---------- AWS ----------
+account_id   = "111122223333"
+region       = "us-west-2"
+aws_profile  = "example-deploy"
+aws_role_arn = null # or "arn:aws:iam::111122223333:role/example-deploy"
+name_prefix  = "mcpgw"
+tags = {
+  Project = "mcpgw"
+  Owner   = "platform-team"
+}
+mcp_supported_versions = ["2025-06-18", "2025-11-25"]
+
+# ---------- Okta (inbound) ----------
+# Custom authorization server. Access token claims: sub, email, client_id, and the groups claim.
+# Set the access token lifetime to 15 minutes or less.
+okta_discovery_url      = "https://<okta-domain>/oauth2/<auth-server-id>/.well-known/openid-configuration"
+okta_allowed_audience   = ["api://mcp-gateway"]
+okta_allowed_client_ids = ["<app1-client-id>", "<app2-client-id>"]
+okta_spa_client_id      = "<app1-client-id>" # App 1: Claude Code, PKCE, no secret
+# App 2: consent portal sign-in, Okta OIDC web app (authorization code, client secret).
+# Must also be in okta_allowed_client_ids. Create the secret first (README).
+okta_portal_client_id              = "<app2-client-id>"
+okta_portal_client_secret_arn      = "arn:aws:secretsmanager:us-west-2:111122223333:secret:mcpgw/okta-portal-AbCdEf"
+okta_portal_client_secret_json_key = "clientSecret"
+okta_allowed_scopes                = []
+okta_groups_claim                  = "groups"
+policy_mode                        = "LOG_ONLY" # change to ENFORCE after the gateway is proven
+
+# ---------- Atlassian (outbound) ----------
+atlassian_site_url = "https://<site>.atlassian.net"
+# Option 1: the stack creates the AtlassianOauth2 provider. Create the secret first (README).
+atlassian_credential_provider_arn        = null
+atlassian_credential_provider_secret_arn = null
+atlassian_client_id                      = "EXAMPLEatlassianClientId000000"
+atlassian_client_secret_arn              = "arn:aws:secretsmanager:us-west-2:111122223333:secret:mcpgw/atlassian-oauth-AbCdEf"
+atlassian_client_secret_json_key         = "clientSecret"
+# Option 2: reuse an existing provider. Set these two and set the two above to null.
+# atlassian_credential_provider_arn        = "arn:aws:bedrock-agentcore:us-west-2:111122223333:token-vault/default/oauth2credentialprovider/example-atlassian"
+# atlassian_credential_provider_secret_arn = "arn:aws:secretsmanager:us-west-2:111122223333:secret:bedrock-agentcore-identity!default/oauth2/example-atlassian-AbCdEf"
+
+# ---------- Targets ----------
+targets = {
+  jira = {
+    type                = "open_api"
+    server_url          = "https://api.atlassian.com/ex/jira/00000000-0000-0000-0000-000000000000" # Atlassian cloud ID
+    openapi_schema_file = "targets/jira-openapi.json"
+    oauth_scopes        = ["read:jira-work", "write:jira-work", "read:jira-user", "offline_access"]
+    oauth_custom_parameters = {
+      audience = "api.atlassian.com"
+      prompt   = "consent"
+    }
+    tools = ["getIssue", "searchJql", "createIssue", "editIssue", "getMyself"]
+    # Guardrail input checks (forbid, redactInput) read these tools/call argument paths.
+    # Rule: if no listed path of a tool resolves in a call, Policy denies the call in ENFORCE
+    # (fail closed). So list at least one argument that every call has (a required one).
+    # A tool with no entry gets no managed input check; only the interceptor rule file applies.
+    guarded_input_paths = {
+      getIssue    = ["$.issueIdOrKey"]
+      searchJql   = ["$.jql"]
+      createIssue = ["$.fields.summary", "$.fields.description"]
+      editIssue   = ["$.issueIdOrKey", "$.fields.summary", "$.fields.description"]
+    }
+    # Masking JQL would change search values such as assignee emails; the block check still applies.
+    unmasked_input_paths = { searchJql = ["$.jql"] }
+    output_paths         = ["$.content[*].text"]
+  }
+  # Second target: Confluence on the same Atlassian app and provider.
+  # confluence = {
+  #   type                = "open_api"
+  #   server_url          = "https://api.atlassian.com/ex/confluence/00000000-0000-0000-0000-000000000000"
+  #   openapi_schema_file = "targets/confluence-openapi.json"
+  #   oauth_scopes        = ["search:confluence", "read:confluence-content.all", "offline_access"]
+  #   oauth_custom_parameters = {
+  #     audience = "api.atlassian.com"
+  #     prompt   = "consent"
+  #   }
+  #   tools = ["searchContent", "getContent"]
+  # }
+  # MCP server target type. A 3LO mcp_server target needs a static tool schema file.
+  # example-mcp = {
+  #   type                 = "mcp_server"
+  #   endpoint             = "https://mcp.example.com/v1/mcp"
+  #   mcp_tool_schema_file = "targets/example-mcp-tools.json"
+  #   oauth_scopes         = ["read:example"]
+  #   tools                = ["listItems"]
+  # }
+}
+
+# ---------- Access ----------
+group_access = {
+  "mcp-jira-read"  = { tools = { jira = ["getIssue", "searchJql", "getMyself"] } }
+  "mcp-jira-write" = { tools = { jira = ["getIssue", "searchJql", "getMyself", "createIssue", "editIssue"] } }
+  "mcp-jira-admin" = { targets = ["jira"] }
+}
+
+# ---------- Guardrails ----------
+block_entity_types = ["US_SOCIAL_SECURITY_NUMBER", "CREDIT_DEBIT_CARD_NUMBER", "AWS_ACCESS_KEY", "AWS_SECRET_KEY", "PASSWORD"] # Restricted
+mask_entity_types  = ["EMAIL", "PHONE"]                                                                                        # Confidential
+prompt_attack      = { PROMPT_INJECTION = 0.4, JAILBREAK = 0.4 }
+content_filter     = { HATE = 0.6, VIOLENCE = 0.6, MISCONDUCT = 0.6 }
+
+third_party = {
+  enabled = false
+  # provider_id          = "Netskope"
+  # api_key_provider_arn = "arn:aws:bedrock-agentcore:us-west-2:111122223333:token-vault/default/apikeycredentialprovider/example-netskope"
+  # api_key_secret_arn   = "arn:aws:secretsmanager:us-west-2:111122223333:secret:example-netskope-AbCdEf"
+  # url                  = "https://example.provider.test/detect" # required when the provider has no default URL
+  # guardrail_type       = "DLP"
+  # categories           = ["EXAMPLE_CATEGORY"]
+  # %CHECK% becomes Netskope::DLP(["EXAMPLE_CATEGORY"], [<paths>]). The test of the result depends on the provider (level or confidenceScore).
+  # condition_template   = "[\"high\", \"medium\"].contains(%CHECK%.EXAMPLE_CATEGORY.level)"
+}
+
+# ---------- DLP and interceptor ----------
+dlp_rule_file               = "rules/dlp-rules.example.json"
+interceptor_timeout_seconds = 10
+
+# ---------- Logging ----------
+log_retention_days   = 30
+log_data_identifiers = [] # extra managed identifiers; those of block_entity_types and mask_entity_types are added
+# CloudWatch custom identifier regex (at most 200 characters, no parentheses) for each guarded
+# entity type that has no managed identifier. Validation lists the types that need one.
+log_entity_patterns = {
+  AWS_ACCESS_KEY = "A[KS]IA[0-9A-Z]{16}"
+  PASSWORD       = "[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd][^A-Za-z0-9]{1,3}[^ ]+"
+}
+audit_export_s3             = false # true streams a masked copy to S3 through Firehose
+splunk_hec_endpoint         = null  # "https://http-inputs-example.splunkcloud.com:443"
+splunk_hec_token_secret_arn = null
+manage_transaction_search   = false # true only when X-Ray Transaction Search is not on yet
+
+# ---------- Rate limits (fail open, not a security control) ----------
+rate_limit_per_user = { rate = 20, period = "second" }
+rate_limit_per_tool = {
+  jira-get-issue = { target = "jira", tool = "getIssue", rate = 5, period = "second" }
+}
+
+# ---------- Network (optional) ----------
+enable_private_access = false
+enforce_private_only  = false         # true: clients must run in the VPC or a connected network
+vpc_cidr              = "10.0.0.0/16" # must not overlap a network you connect to the VPC
+enable_waf            = false
+waf_web_acl_arn       = null # REGIONAL web ACL ARN, needed when enable_waf = true
+
+# ---------- Client ----------
+client_callback_port = 8765 # Okta redirect URI http://localhost:8765/callback

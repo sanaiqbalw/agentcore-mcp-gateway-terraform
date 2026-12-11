@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "name": "PROJECT_CODE",
+      "tier": "Restricted",
+      "description": "Synthetic Restricted sample: internal project code. Blocks the call.",
+      "pattern": "PRJ-SECRET-[0-9]{6}"
+    },
+    {
+      "name": "EMPLOYEE_ID",
+      "tier": "Confidential",
+      "description": "Synthetic Confidential sample: employee ID. Masked as {EMPLOYEE_ID}.",
+      "pattern": "EMP-[0-9]{6}"
+    }
+  ]
+}
